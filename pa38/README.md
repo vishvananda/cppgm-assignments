@@ -499,7 +499,8 @@ The first fixture set covers these parts of the C17 input profile:
   condition and the value selected when it is nonzero. Apply the same
   result conversions as for a conditional with both operands written.
   Evaluate the selected arm for effects and diagnose the extension under
-  the pedantic policy.
+  the pedantic policy. The semantic dump lists the condition and fallback
+  as the conditional expression's two children, in that order.
 - C character and string literal types, including the compatible integer
   types of wide, UTF-16 and UTF-32 literals. An identifier immediately after a
   quoted literal is a separate preprocessing token and can expand as a macro.

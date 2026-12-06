@@ -11,6 +11,7 @@ TEST_DEPS ?= dev-shared-target
 GENERAL_TEST_ROOT ?= tests/general
 CONTROL_TEST_ROOT ?= tests/controls
 ABI_TEST_ROOT ?= tests/abi
+SEMANTICS_TEST_ROOT ?= tests/semantics
 NATIVE_DRIVER_TESTS = 300-array-prototype-type-names 300-c-attributed-nested-declarators 300-variable-arrays 300-variable-array-exits \
 	300-variable-array-multidimensional 300-variable-array-atomic-type 300-variable-array-function-pointer \
 	300-variable-array-typeof 500-types-compatible-vla
@@ -25,10 +26,15 @@ CONTROLS_RUN = CPPGM_CONTROL_NATIVE_APP="$(NATIVE_REFERENCE_APP)" \
 	perl ../scripts/run_all_tests_common.pl control_t $(CPPGM_TEST_APP) my "$(CONTROL_TEST_ROOT)" && \
 	perl ../scripts/compare_results_common.pl control_t ref my "$(CONTROL_TEST_ROOT)"
 
+SEMANTICS_RUN = CPPGM_APP_ARGS="--emit-semantics -x c" scripts/run_all_tests.pl
+SEMANTICS_COMPARE = perl ../scripts/compare_results_common.pl text_t
+
 test: $(TEST_DEPS)
 	@scripts/run_all_tests.pl $(CPPGM_TEST_APP) my "$(GENERAL_TEST_ROOT)"
 	@scripts/compare_results.pl ref my "$(GENERAL_TEST_ROOT)"
 	@$(CONTROLS_RUN)
+	@$(SEMANTICS_RUN) $(CPPGM_TEST_APP) my "$(SEMANTICS_TEST_ROOT)"
+	@$(SEMANTICS_COMPARE) ref my "$(SEMANTICS_TEST_ROOT)"
 
 test-controls: $(TEST_DEPS)
 	@$(CONTROLS_RUN)
@@ -55,20 +61,24 @@ ref-test:
 
 REF_TEST_RUN = case "$(TEST)" in \
 	"") scripts/run_all_tests.pl $(REF_TEST_APP) ref "$(GENERAL_TEST_ROOT)" && \
-		$(ABI_RUN) "$(REF_TEST_APP)" ref "$(ABI_TEST_ROOT)" ;; \
+		$(ABI_RUN) "$(REF_TEST_APP)" ref "$(ABI_TEST_ROOT)" && \
+		$(SEMANTICS_RUN) "$(REF_TEST_APP)" ref "$(SEMANTICS_TEST_ROOT)" ;; \
 	$(CONTROL_TEST_ROOT)/*) echo "$(TEST): focused LowIR predicate has no reference sidecar" ;; \
 	$(ABI_TEST_ROOT)/*) $(ABI_RUN) "$(REF_TEST_APP)" ref "$(TEST)" ;; \
+	$(SEMANTICS_TEST_ROOT)/*) $(SEMANTICS_RUN) "$(REF_TEST_APP)" ref "$(TEST)" ;; \
 	*) scripts/run_all_tests.pl $(REF_TEST_APP) ref "$(TEST)" ;; \
 esac
 
 CHECK_RUN = case "$(TEST)" in \
 	$(CONTROL_TEST_ROOT)/*) CPPGM_CONTROL_NATIVE_APP="$(NATIVE_REFERENCE_APP)" perl ../scripts/run_all_tests_common.pl control_t $(CPPGM_TEST_APP) check "$(TEST)" ;; \
 	$(ABI_TEST_ROOT)/*) $(ABI_RUN) "$(CPPGM_TEST_APP)" check "$(TEST)" ;; \
+	$(SEMANTICS_TEST_ROOT)/*) $(SEMANTICS_RUN) "$(CPPGM_TEST_APP)" check "$(TEST)" ;; \
 	*) scripts/run_all_tests.pl $(CPPGM_TEST_APP) check "$(TEST)" ;; \
 esac
 CHECK_COMPARE = case "$(TEST)" in \
 	$(CONTROL_TEST_ROOT)/*) perl ../scripts/compare_results_common.pl control_t ref check "$(TEST)" ;; \
 	$(ABI_TEST_ROOT)/*) $(ABI_COMPARE) ref check "$(TEST)" ;; \
+	$(SEMANTICS_TEST_ROOT)/*) $(SEMANTICS_COMPARE) ref check "$(TEST)" ;; \
 	*) scripts/compare_results.pl ref check "$(TEST)" ;; \
 esac
 include ../scripts/pa_run_check_targets.mk
