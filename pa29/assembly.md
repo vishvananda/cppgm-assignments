@@ -130,6 +130,11 @@ distinct from numeric immediate ranges. RIP-relative operands can use
 The stack-use property keeps the ABI's call alignment even in a frame-free
 function. The producer supplies the call's clobbers and memory/state effects.
 `clobber <register>` records an architectural clobber independently of operands.
+On x86-64, `st(0)` through `st(7)`, `mm0` through `mm7`, and `tmm0` through
+`tmm7` can be declared as clobbers. These registers are outside ordinary
+operand allocation. x87 and MMX share the same register file. The template
+must leave that file ready for subsequent x87 operations, including an empty
+x87 stack at its boundary when it uses the stack as scratch storage.
 Integer ranges compare the invocation's complete two-word value. A frontend
 that uses machine-mode constants normalizes them before constructing LowIR.
 
