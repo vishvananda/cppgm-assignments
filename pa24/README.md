@@ -383,6 +383,10 @@ PA10-PA23, including:
   result in `st0` and `st1`, a `memory` result through the hidden destination,
   `x87` and `complex_x87` arguments on the stack, and the classes a call states
   for an object passed to `...` and a `va_arg` for the object it reads
+- on Linux x86-64, `sse256` and `sse512` as one YMM or ZMM register for a
+  named argument or a result. When the shared vector register bank is full,
+  the whole argument uses an aligned stack slot. Unnamed wide arguments
+  always use the stack with their 32- or 64-byte alignment.
 - `select`, as a conditional move or branches (an `f32` or `f64` result keeps
   the bits of the chosen value), the `ctz` and `clz` bit scans and `sqrt`
 - supported variadic calls and `va_start` register-save state for GPR and XMM

@@ -181,7 +181,9 @@ typedef struct CppgmBoundary
 } CppgmBoundary;
 
 /* The classes= value of a direct object: the classes of its eightbytes
- * (CPPGM_EIGHTBYTE_*; CPPGM_EIGHTBYTE_NONE for an absent second one), or memory. */
+ * (CPPGM_EIGHTBYTE_*; CPPGM_EIGHTBYTE_NONE for an absent second one), or memory.
+ * CPPGM_CLASS_SSE256 and CPPGM_CLASS_SSE512 state Linux x86-64 vector
+ * boundaries for objects of 32 or 64 bytes with matching alignment. */
 #define CPPGM_CLASSES(first, second) (CPPGM_CLASS_STATED | (first) | ((second) << 2))
 #define CPPGM_CLASSES_MEMORY (CPPGM_CLASS_STATED | CPPGM_CLASS_MEMORY)
 

@@ -1138,8 +1138,13 @@ The value names one class for each eightbyte, the first eightbyte first, joined 
 `sseup` for the upper half of a 16-byte SSE value, valid only as `sse_sseup`. For a direct
 `obj<NxA>` parameter or result of at most 16 bytes, classes name
 exactly its eightbytes. Without them every eightbyte is INTEGER, so the C++ lowering states
-them exactly when some eightbyte is SSE or `none`, or the object is `memory`; a larger direct
-object is always passed in memory.
+them exactly when some eightbyte is SSE or `none`, or the object is `memory`.
+
+The Linux x86-64 profile also accepts `sse256` on `obj<32x32>` and `sse512`
+on `obj<64x64>`. These classes describe one SSE eightbyte followed by three
+or seven SSEUP eightbytes, respectively. They carry the calling convention
+of a wide vector without changing the object's LowIR storage type. Other
+larger direct objects retain their memory classification.
 
 An object passed past a variadic function's fixed parameters has no parameter to state its
 classes, so the call states them as `classes=<index>:<classes>` call metadata, the index
@@ -1152,6 +1157,10 @@ with those classes would be placed (psABI 3.5.7):
 call void @log(2, %pair, %small) [classes=1:sse_integer, classes=2:sse_none]
 %pair = va_arg obj<16x8> %list [classes=sse_integer]
 ```
+
+The wide vector classes also spell unnamed argument and `va_arg` facts.
+Unnamed wide vectors use the aligned overflow area even when a vector
+register is free. A named wide vector uses one register when available.
 
 These facts are valid only on an object, `i128` or `v128` value passed to an unnamed
 argument, or read by `va_arg`, and follow the rules for that type below.

@@ -29,6 +29,33 @@ my $manifest = {objects => {}, programs => [], executables => {}};
 
 sub digest { return sha256_hex(read_bytes($_[0])); }
 
+sub replay_case {
+    my ($inputs, $commands) = @_;
+    eval { execute_macho($dir, $commands, $clang); 1 } or die "@{$inputs}: $@";
+}
+
+sub build_lowir_fixture {
+    my ($test, $expect) = @_;
+    my $stem = basename($test, '.t');
+    my $input = "$dir/input.lowir";
+    copy($test, $input) or die "copy $test: $!\n";
+    my @units = fixture_units($test, $expect);
+    for my $level (@{$expect->{levels} // [0..3]}) {
+        my $primary = "$stem-O$level-lowir.o";
+        run_tool($dir, 0, $compiler, $target, "-O$level", '-c', $input, '-o', "$directory/$primary");
+        my @names = ($primary);
+        for my $i (0 .. $#units) {
+            my $name = "$stem-O$level-peer-$i.o";
+            run_tool($dir, 0, $clang, $target, "-O$level", '-x', 'c++', '-c', $units[$i], '-o', "$directory/$name");
+            push @names, $name;
+        }
+        for my $name (@names) {
+            $manifest->{objects}{$name} = digest("$directory/$name");
+        }
+        push @{$manifest->{programs}}, {inputs => \@names, commands => $expect->{commands}};
+    }
+}
+
 sub build_fixture {
     my ($test, $expect) = @_;
     my $stem = basename($test, '.t');
@@ -93,8 +120,11 @@ if ($mode eq 'build') {
     make_path($directory);
     for my $test (backend_tests('arm', "$root/tests")) {
         my $expect = backend_expectation($test, 'arm');
-        next if ($expect->{target} // '') eq 'aarch64-linux-gnu';
-        build_fixture($test, $expect);
+        if ($expect->{lowir} && $expect->{apple_replay}) {
+            build_lowir_fixture($test, $expect);
+        } elsif (($expect->{target} // '') ne 'aarch64-linux-gnu') {
+            build_fixture($test, $expect);
+        }
     }
     @{$manifest->{programs}} or die "no macOS controls discovered\n";
     write_file("$directory/manifest.json", JSON::PP->new->canonical->pretty->encode($manifest));
@@ -111,14 +141,14 @@ if ($mode eq 'build') {
         digest("$directory/$name") eq $expected->{sha256} or die "$name: checksum mismatch\n";
         copy("$directory/$name", "$dir/program") or die "copy $name: $!\n";
         chmod 0755, "$dir/program" or die "chmod $dir/program: $!\n";
-        execute_macho($dir, $expected->{commands} // [{exit => $expected->{exit}}], $clang);
+        replay_case([$name], $expected->{commands} // [{exit => $expected->{exit}}]);
     }
     for my $program (@{$manifest->{programs}}) {
         my @inputs = map { "$directory/$_" } @{$program->{inputs}};
         @inputs = macho_link_inputs($dir, $program->{archive_units}, @inputs);
         run_tool($dir, 0, 'xcrun', '--sdk', 'macosx', 'clang++', '-arch', 'arm64', '-mmacosx-version-min=11.0',
             @inputs, '-o', "$dir/program");
-        execute_macho($dir, $program->{commands} // [{exit => $program->{exit}}], $clang);
+        replay_case($program->{inputs}, $program->{commands} // [{exit => $program->{exit}}]);
     }
     print "Native macOS replay passed\n";
 } else {

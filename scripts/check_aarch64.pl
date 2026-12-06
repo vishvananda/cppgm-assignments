@@ -31,7 +31,7 @@ if (($expect->{target} // '') eq 'arm64-apple-macos11') {
     exit 0;
 }
 die "$test: PA39 expects a source fixture with command outcomes\n"
-    unless $expect->{source} && ($expect->{reject_link} || @{$expect->{commands} // []});
+    unless ($expect->{source} || $expect->{lowir}) && ($expect->{reject_link} || @{$expect->{commands} // []});
 my @units = fixture_units($test,$expect);
 my $suffix = $compiler =~ /(-ref|-self)$/ ? $1 : '';
 my $bin = dirname($compiler);
@@ -115,6 +115,35 @@ sub link_hosted {
         "$c/crt1.o", "$c/crti.o", "$gcc/crtbeginT.o", @_, "-L$gcc", "-L$c", '--start-group',
         '-lstdc++', '-lm', '-lgcc_eh', '-lc', '-lgcc', '--end-group', "$gcc/crtend.o", "$c/crtn.o", '-o', "$directory/program");
     execute_image('lld-hosted');
+}
+
+if ($expect->{lowir}) {
+    $expect->{hosted} && @units or die "$test: LowIR control needs a hosted reference peer\n";
+    my $input = "$directory/input.lowir";
+    copy($test, $input) or die "copy $test: $!\n";
+    run(0, $opt, '-O0', $input, '-o', "$directory/roundtrip.lowir");
+    for my $level (@{$expect->{levels} // [0..3]}) {
+        $level_name = "O$level";
+        $producers = 'cppgm-lowir+clang';
+        my @peers;
+        for my $i (0 .. $#units) {
+            my $peer = "$directory/peer-$i.o";
+            run(0, $clang, @target, "-O$level", '-x', 'c++', '-c', $units[$i], '-o', $peer);
+            push @peers, $peer;
+        }
+        my $object = "$directory/unit.o";
+        compile_unit($input, $object, @target, "-O$level");
+        my $header = run(0, $inspect, '--file-headers', '--relocations', $object);
+        die "$test: wrong ELF architecture\n" unless $header =~ /Machine: EM_AARCH64\b/;
+        die "$test: expected relocation $expect->{relocation}\n"
+            if $expect->{relocation} && index($header, $expect->{relocation}) < 0;
+        link_hosted($object, @peers);
+        compile_unit("$directory/roundtrip.lowir", "$directory/roundtrip.o", @target, "-O$level");
+        die "$test: O$level LowIR object differs after round trip\n" if compare($object, "$directory/roundtrip.o");
+    }
+    write_file_manifest() if $bundle;
+    print "AArch64 control passed\n";
+    exit 0;
 }
 
 run(0, $clang, @target, '-march=armv8-a', '-c', "$support/start.S", '-o', "$directory/start.o");
@@ -267,10 +296,13 @@ for my $level (@{$expect->{levels} // [0..3]}) {
         }
     }
 }
-if ($bundle && @manifest) {
+write_file_manifest();
+print "AArch64 control passed\n";
+
+sub write_file_manifest {
+    return unless $bundle && @manifest;
     open(my $file, '>', "$bundle/executions.tsv.tmp") or die "manifest: $!";
     print {$file} @manifest or die "manifest: $!";
     close $file or die "manifest: $!";
     rename "$bundle/executions.tsv.tmp", "$bundle/executions.tsv" or die "manifest: $!";
 }
-print "AArch64 control passed\n";

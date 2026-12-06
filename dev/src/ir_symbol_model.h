@@ -259,7 +259,8 @@ const unsigned kIndexProjectionKindCount = IPK_FIELD + 1;
 // OC_STATED with the classes of eightbytes 0 and 1 in bits 0-1 and 2-3
 // (EightbyteClass), or OC_STATED with OC_MEMORY, OC_X87 (a long double)
 // or OC_COMPLEX_X87 (a complex long double).  EB_SSEUP is the upper half
-// of a 16-byte SSE value.
+// of a 16-byte SSE value. The wide vector classes use encodings that could
+// never describe ordinary eightbytes (a leading SSEUP).
 
 enum EightbyteClass : std::uint8_t
 {
@@ -276,8 +277,15 @@ enum ObjectClassBits : std::uint8_t
 	OC_MEMORY = 0x10,
 	OC_X87 = 0x20,
 	OC_COMPLEX_X87 = 0x40,
-	OC_STATED = 0x80
+	OC_STATED = 0x80,
+	OC_SSE256 = 0x83,
+	OC_SSE512 = 0x87
 };
+
+inline unsigned object_vector_bytes(std::uint8_t classes)
+{
+	return classes == OC_SSE256 ? 32 : classes == OC_SSE512 ? 64 : 0;
+}
 
 // The class of eightbyte 0 or 1; EB_NONE past them.
 inline EightbyteClass eightbyte_class(std::uint8_t classes, unsigned eightbyte)
@@ -644,6 +652,11 @@ inline const char* legacy_role_symbol(SymbolRole role)
 // (no LowIR spells it) as its number.
 inline void append_object_classes(std::string& out, std::uint8_t classes, std::uint64_t bytes)
 {
+	if (const unsigned vector_bytes = object_vector_bytes(classes))
+	{
+		out += vector_bytes == 32 ? "sse256" : "sse512";
+		return;
+	}
 	if (classes == (OC_STATED | OC_MEMORY))
 	{
 		out += "memory";
@@ -679,6 +692,10 @@ inline void append_object_classes(std::string& out, std::uint8_t classes, std::u
 inline std::uint8_t object_classes_from_spelling(
 	const char* text, std::size_t length, std::uint64_t bytes, bool extensions)
 {
+	if (extensions && (bytes == 0 || bytes == 32) && detail::same_spelling("sse256", text, length))
+		return OC_SSE256;
+	if (extensions && (bytes == 0 || bytes == 64) && detail::same_spelling("sse512", text, length))
+		return OC_SSE512;
 	if (detail::same_spelling("memory", text, length))
 	{
 		return OC_STATED | OC_MEMORY;
@@ -711,7 +728,7 @@ inline std::uint8_t object_classes_from_spelling(
 		classes = static_cast<std::uint8_t>(classes | found << (2 * k));
 		at = end + 1;
 	}
-	return classes;
+	return object_vector_bytes(classes) == 0 ? classes : 0;
 }
 
 // ---------------------------------------------------------------------------

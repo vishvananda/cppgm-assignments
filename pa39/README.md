@@ -120,6 +120,17 @@ make -C pa39 check TEST=tests/control/300-integrated-assembly.t
 make -C pa39 check TEST=tests/control/300-integrated-inline.t
 ```
 
+The LowIR [unwinding invocation property](../pa29/assembly.md#unwinding-invocations)
+also applies to AArch64 ELF and arm64 Mach-O. The hosted control calls an
+independently compiled C++ thrower directly and through a register. Its
+landing pads restore the stack at both call depths. The Linux suite runs
+the control at each optimization level. The same fixture enters the Apple
+SDK replay with the Mach-O objects.
+
+```sh
+make -C pa39 check TEST=tests/runtime/600-inline-unwind.t
+```
+
 ### Size optimization and source LTO
 
 Both Arm targets support the experimental `-Oz` size profile and full source LTO.

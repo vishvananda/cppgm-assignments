@@ -199,9 +199,8 @@ when unaligned. XMM and YMM views of one register share an allocation unit.
 Integer operands can select k0..k7 groups with 8-, 16-, 32- or 64-bit views.
 Their transfers preserve exactly that payload width. A mask clobber excludes
 the whole k register from joint assignment.
-Capture full results before ordered output stores. This does not add a wide
-vector call ABI; larger values and further register classes remain separate
-capabilities.
+Capture full results before ordered output stores. By-value wide vector
+arguments and results use [the function ABI boundary](../pa26/README.md).
 
 ## Nonreturning invocations
 
@@ -209,10 +208,28 @@ Property 32 declares an invocation with no ordinary continuation. It has no
 output operands, and its `asm` instruction is immediately followed by LowIR
 `unreachable`. This retains real control flow through validation, optimization
 and native emission; the backend must preserve the assembly's effects before
-it stops. Unwinding remains a separate capability.
+it stops.
 
 This invocation promise does not replace an assembly-defined function's typed
 ABI declaration. Its opaque raw body can return through the ABI it implements.
+
+## Unwinding invocations
+
+Property 16 allows ordinary ABI calls in an inline assembly template to
+unwind. Use it on Linux x86-64 and in integrated AArch64 objects for Linux
+and macOS. Enclose the invocation in the ordinary LowIR exception region
+when it needs a local handler or cleanup. The selected call instructions
+enter the current landing pad with the original exception. Only normal
+fallthrough writes register outputs. Memory writes completed in the template
+are visible to the handler.
+
+An unwinding call requires property 4 and a 16-byte-aligned stack. On x86-64,
+use constant stack adjustments or word-sized pushes and pops. On AArch64,
+use constant SP adjustments or stack memory operations with constant
+writeback. Every internal branch must agree on the stack depth at its
+destination, and fallthrough restores the entry depth. Keep call targets
+outside the template. Assembly label operands, external jumps, embedded
+instruction words and section switches are invalid in this profile.
 
 ## Assembly-defined functions
 

@@ -153,6 +153,10 @@ surface:
 - source-driven host-EH object smoke tests used to guard the backend path
 - call-site coalescing safety across unprotected unwind barriers and distinct
   cleanup or catch continuations
+- Linux x86-64 interoperability for YMM and ZMM arguments and results,
+  including exhaustion of the shared vector register bank. Native execution
+  uses the CPU features available on the host. Object inspection also checks
+  the wide register forms.
 
 The cases compile at `-O0`, including nested catch forwarding. Optimization
 is introduced in PA33; its host-object lane checks that forwarding and unwind
