@@ -15,6 +15,20 @@ extern "C" unsigned update_nibble(unsigned value)
   return value;
 }
 
+extern "C" unsigned update_widened_word(const unsigned char* data, unsigned long length, unsigned value)
+{
+  for (unsigned long i = 0; i < length; ++i) {
+    value ^= data[i];
+    for (unsigned bit = 0; bit < 8; ++bit) {
+      if (value & 1)
+        value = static_cast<unsigned>(static_cast<unsigned long long>(value) >> 1) ^ 0x82f63b78u;
+      else
+        value = static_cast<unsigned>(static_cast<unsigned long long>(value) >> 1);
+    }
+  }
+  return value;
+}
+
 __attribute__((noinline)) unsigned oracle(unsigned value, unsigned polynomial, unsigned steps)
 {
   for (unsigned bit = 0; bit < steps; ++bit)
@@ -39,6 +53,7 @@ int main()
       expected = oracle(expected ^ data[i], 0x82f63b78u, 8);
     if (update_word(data, length, state) != expected) return 1;
     if (update_nibble(state) != oracle(state, 0xa7b94121u, 4)) return 2;
+    if (update_widened_word(data, length, state) != expected) return 3;
   }
   return 0;
 }

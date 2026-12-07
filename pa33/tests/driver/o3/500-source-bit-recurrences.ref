@@ -316,6 +316,35 @@ function @update_nibble(%value : u32) -> u32 [linkage=c, binding=strong] {
     %t7 = binary xor u32 %t5, %t6
     return u32 %t7
 }
+function @update_widened_word(%data : ptr, %length : i64, %value : u32) -> u32 [linkage=c, binding=strong] {
+  block ^entry:
+    branch %length, ^loop_preheader_1, ^for_end_3
+
+  block ^loop_preheader_1:
+    %t1 = addr @__bit_table_0
+    jump ^for_body_2
+
+  block ^for_body_2:
+    %t2 = phi u32 [^for_body_2: %t13, ^loop_preheader_1: %value]
+    %t3 = phi i64 [^for_body_2: %t14, ^loop_preheader_1: 0]
+    %t4 = index inbounds u8 [projection=array_element] %data, %t3
+    %t5 = load u8 %t4
+    %t6 = convert zext u32 u8 %t5
+    %t7 = binary xor u32 %t6, %t2
+    %t8 = binary and u32 %t7, 255
+    %t9 = convert zext i64 u32 %t8
+    %t10 = index u32 %t1, %t9
+    %t11 = load u32 %t10
+    %t12 = binary ushr u32 %t7, 8
+    %t13 = binary xor u32 %t11, %t12
+    %t14 = binary add i64 %t3, 1
+    %t15 = cmp ult i64 %t14, %length
+    branch %t15, ^for_body_2, ^for_end_3
+
+  block ^for_end_3:
+    %t16 = phi u32 [^entry: %value, ^for_body_2: %t13]
+    return u32 %t16
+}
 function @oracle(%value : u32, %polynomial : u32, %steps : u32) -> u32 [binding=strong, object=_Z6oraclejjj, no_inline=yes] {
   block ^entry:
     branch %steps, ^loop_preheader_1, ^for_end_6
@@ -426,8 +455,8 @@ function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
     jump ^for_body_3
 
   block ^for_body_3:
-    %t33 = phi u32 [^if_end_12: %t73, ^for_body_2: 0]
-    %t34 = phi u32 [^if_end_12: %t36, ^for_body_2: %t29]
+    %t33 = phi u32 [^if_else_17: %t92, ^for_body_2: 0]
+    %t34 = phi u32 [^if_else_17: %t36, ^for_body_2: %t29]
     %t35 = binary mul u32 %t34, 1664525
     %t36 = binary add u32 %t35, 1013904223
     branch %t33, ^for_body_4, ^if_end_10
@@ -445,11 +474,11 @@ function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
     branch %t45, ^for_body_4, ^split_5
 
   block ^split_5:
+    %t46 = convert zext i64 u32 %t33
     branch %t33, ^loop_preheader_6, ^for_end_8
 
   block ^loop_preheader_6:
-    %t46 = addr @__bit_table_0
-    %t47 = convert zext i64 u32 %t33
+    %t47 = addr @__bit_table_0
     jump ^for_body_7
 
   block ^for_body_7:
@@ -461,12 +490,12 @@ function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
     %t53 = binary xor u32 %t52, %t48
     %t54 = binary and u32 %t53, 255
     %t55 = convert zext i64 u32 %t54
-    %t56 = index u32 %t46, %t55
+    %t56 = index u32 %t47, %t55
     %t57 = load u32 %t56
     %t58 = binary ushr u32 %t53, 8
     %t59 = binary xor u32 %t57, %t58
     %t60 = binary add i64 %t49, 1
-    %t61 = cmp ult i64 %t60, %t47
+    %t61 = cmp ult i64 %t60, %t46
     branch %t61, ^for_body_7, ^for_end_8
 
   block ^for_end_8:
@@ -478,25 +507,59 @@ function @main() -> i32 [role=entry, binding=strong, keep_alias=yes] {
     return i32 1
 
   block ^if_end_10:
-    %t64 = binary and u32 %t36, 15
-    %t65 = convert zext i64 u32 %t64
-    %t66 = addr @__bit_table_1
-    %t67 = index u32 %t66, %t65
-    %t68 = load u32 %t67
-    %t69 = binary ushr u32 %t36, 4
-    %t70 = binary xor u32 %t68, %t69
-    %t71 = call u32 @oracle(%t36, 2813935905, 4)
-    %t72 = cmp ne u32 %t71, %t70
-    branch %t72, ^if_then_11, ^if_end_12
+    %t64 = phi i64 [^for_end_8: %t46, ^for_body_3: 0]
+    %t65 = phi u32 [^for_end_8: %t43, ^for_body_3: %t36]
+    %t66 = binary and u32 %t36, 15
+    %t67 = convert zext i64 u32 %t66
+    %t68 = addr @__bit_table_1
+    %t69 = index u32 %t68, %t67
+    %t70 = load u32 %t69
+    %t71 = binary ushr u32 %t36, 4
+    %t72 = binary xor u32 %t70, %t71
+    %t73 = call u32 @oracle(%t36, 2813935905, 4)
+    %t74 = cmp ne u32 %t73, %t72
+    branch %t74, ^if_then_11, ^for_cond_12
 
   block ^if_then_11:
     return i32 2
 
-  block ^if_end_12:
-    %t73 = binary add u32 %t33, 1
-    %t74 = cmp ule u32 %t73, 65
-    branch %t74, ^for_body_3, ^for_end_13
+  block ^for_cond_12:
+    branch %t33, ^loop_preheader_13, ^inline_cont_15
 
-  block ^for_end_13:
+  block ^loop_preheader_13:
+    %t75 = addr @__bit_table_0
+    jump ^for_body_14
+
+  block ^for_body_14:
+    %t76 = phi u32 [^for_body_14: %t87, ^loop_preheader_13: %t36]
+    %t77 = phi i64 [^for_body_14: %t88, ^loop_preheader_13: 0]
+    %t78 = index inbounds u8 [projection=array_element] %t2, %t77
+    %t79 = load u8 %t78
+    %t80 = convert zext u32 u8 %t79
+    %t81 = binary xor u32 %t80, %t76
+    %t82 = binary and u32 %t81, 255
+    %t83 = convert zext i64 u32 %t82
+    %t84 = index u32 %t75, %t83
+    %t85 = load u32 %t84
+    %t86 = binary ushr u32 %t81, 8
+    %t87 = binary xor u32 %t85, %t86
+    %t88 = binary add i64 %t77, 1
+    %t89 = cmp ult i64 %t88, %t64
+    branch %t89, ^for_body_14, ^inline_cont_15
+
+  block ^inline_cont_15:
+    %t90 = phi u32 [^for_cond_12: %t36, ^for_body_14: %t87]
+    %t91 = cmp ne u32 %t90, %t65
+    branch %t91, ^if_then_16, ^if_else_17
+
+  block ^if_then_16:
+    return i32 3
+
+  block ^if_else_17:
+    %t92 = binary add u32 %t33, 1
+    %t93 = cmp ule u32 %t92, 65
+    branch %t93, ^for_body_3, ^for_end_18
+
+  block ^for_end_18:
     return i32 0
 }
